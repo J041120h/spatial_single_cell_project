@@ -1,34 +1,31 @@
+# ----------------------------------------------------------------------------
+# RUN: Aim 2 — exploratory run on the 79k pool41-60/female/61-80 subsample
+# (no cell-type subset; uses HVG selection, larger architecture).
+# Reconstructed from the saved scVI checkpoint
+# (n_obs=79,095  n_vars=3000  layer='counts').
+# Feeds: scvi_analysis_aim2_subsample.py
+# ----------------------------------------------------------------------------
+
 # --- Data Settings ---
-DATA_PATH = '/home/hjiang55/data_hji7/hjiang/oneK1K/subsample_aim_2/oneK1K_pool41_60_female_61_80.h5ad'
-SAVE_DIR = "/home/hjiang55/data_hji7/hjiang/oneK1K/subsample_aim_2/scvi_output"
+DATA_PATH         = "/home/hjiang55/data_hji7/hjiang/oneK1K/subsample_aim_2/oneK1K_pool41_60_female_61_80.h5ad"
+SAVE_DIR          = "/home/hjiang55/data_hji7/hjiang/oneK1K/subsample_aim_2/scvi_output"
 PREPROCESSED_PATH = "/home/hjiang55/data_hji7/hjiang/oneK1K/subsample_aim_2/scvi_output/adata_preprocessed.h5ad"
 
 # --- Cell Subset Settings ---
-# Set to a cell type string to subset before preprocessing, or None to use all cells.
-# The cell type must match values in adata.obs['cell_type'].
-# Example: SUBSET_CELL_TYPE = "natural killer cell"
-SUBSET_CELL_TYPE = "natural killer cell"
-CELL_TYPE_COLUMN = "cell_type"  # obs column used for subsetting
+SUBSET_CELL_TYPE  = None
+CELL_TYPE_COLUMN  = "cell_type"
 
 # --- Gene List Settings ---
-# Path to a plain-text file with one gene name per line (matching adata.var_names / feature_name).
-# When set, HVG selection is skipped and only these genes are retained.
-# Set to None to use normal HVG selection instead.
-GENE_LIST_PATH = "/home/hjiang55/data_hji7/hjiang/oneK1K/subsample_aim_2/nk_eqtl_genes.txt"
+GENE_LIST_PATH    = None
 
 # --- Preprocessing Settings ---
-# oneK1K: 1,248,980 cells × 35,528 genes, raw integer counts stored in .X (no layers)
-# Batch: donor_id (981 unique donors), sex (2 categories)
-# Cell types available: cell_type (29 types), predicted.celltype.l2 (31 types)
-MIN_GENE_COUNTS = 3
-N_TOP_GENES = 1000       # Increased from 1200 given larger, more diverse dataset
-HVG_FLAVOR = "seurat"    # seurat_v3 uses LOESS which fails with 981 batches (numerical instability)
-BATCH_KEY = "donor_id"   # 981 unique donors — primary batch variable
+MIN_GENE_COUNTS   = 3
+N_TOP_GENES       = 3000
+HVG_FLAVOR        = "seurat"
+BATCH_KEY         = "donor_id"
 
-# --- Preprocessing Filter Settings ---
-# percent.mt is already precomputed in adata.obs; max observed is ~7.8% (data is pre-filtered)
-# nCount_RNA: min=660, max=78474 (already filtered upstream)
-MIN_CELLS = 10           # Filter genes expressed in fewer than this many cells
+# --- Filter Settings ---
+MIN_CELLS         = 10
 
 # ==============================================================================
 # DO NOT MODIFY BELOW THIS LINE (unless you know what you're doing)

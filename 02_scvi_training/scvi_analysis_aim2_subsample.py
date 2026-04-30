@@ -1,32 +1,44 @@
+# ----------------------------------------------------------------------------
+# RUN: Aim 2 — exploratory run on the 79k pool41-60/female/61-80 subsample
+# (no NK subset, larger Aim-1-style architecture). This is the bridge run
+# between Aim 1 and the final NK-only Aim-2 runs.
+# Reconstructed from the saved scVI checkpoint:
+#     scvi 1.4.2  n_obs=79,095  n_vars=3000  layer='counts'
+#     batch_key=None  cat_covs=None
+#     n_hidden=128  n_latent=30  n_layers=2  dropout=0.1  epochs=50
+# Input: subsample_aim_2/scvi_output/adata_preprocessed.h5ad
+#        (from preprocess_aim2_subsample_hvg.py)
+# ----------------------------------------------------------------------------
+
 # --- Input Data ---
-PREPROCESSED_PATH = "/home/hjiang55/data_hji7/hjiang/oneK1K/subsample_aim_2/eQTL/adata_preprocessed_natural_killer_cell_nk_eqtl_genes.h5ad"
-SAVE_DIR = "/home/hjiang55/data_hji7/hjiang/oneK1K/subsample_aim_2/eQTL/scvi_output"
+PREPROCESSED_PATH      = "/home/hjiang55/data_hji7/hjiang/oneK1K/subsample_aim_2/scvi_output/adata_preprocessed.h5ad"
+SAVE_DIR               = "/home/hjiang55/data_hji7/hjiang/oneK1K/subsample_aim_2/scvi_output"
 
-COUNTS_LAYER = "counts"
+COUNTS_LAYER           = "counts"
 CATEGORICAL_COVARIATES = None
-CONTINUOUS_COVARIATES = []
+CONTINUOUS_COVARIATES  = []
 
-ACCELERATOR = "gpu"
-DEVICES = "auto"
-STRATEGY = "auto"
+ACCELERATOR            = "gpu"
+DEVICES                = "auto"
+STRATEGY               = "auto"
 
-N_HIDDEN = 64
-N_LATENT = 2
-N_LAYERS = 1
-DROPOUT_RATE = 0.1
+N_HIDDEN               = 128
+N_LATENT               = 30
+N_LAYERS               = 2
+DROPOUT_RATE           = 0.1
 
-TRAIN_SIZE = 0.8
+TRAIN_SIZE             = 0.8
 CHECK_VAL_EVERY_N_EPOCH = 1
-MAX_EPOCHS = 50
+MAX_EPOCHS             = 50
 
-N_NEIGHBORS = 20
-UMAP_MIN_DIST = 0.3
-LEIDEN_RESOLUTION = 0.5
+N_NEIGHBORS            = 20
+UMAP_MIN_DIST          = 0.3
+LEIDEN_RESOLUTION      = 0.5
 
-CELL_TYPE_COL = "cell_type"
-FIGURE_SIZE = (6, 6)
+CELL_TYPE_COL          = "cell_type"
+FIGURE_SIZE            = (6, 6)
 
-RANDOM_SEED = 0
+RANDOM_SEED            = 0
 
 import os
 import warnings

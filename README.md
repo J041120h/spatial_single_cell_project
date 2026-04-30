@@ -23,24 +23,67 @@ The folders are numbered in the order the pipeline runs.
 
 Builds the AnnData inputs that every downstream script consumes.
 
+The original project used a single `preprocess.py` that was edited in place
+between runs, so only the last config survived. The four `preprocess_*.py`
+files here are reconstructions — one per scVI run that exists on disk —
+recovered from the saved `scvi_model/model.pt` checkpoints
+(`registry_["setup_args"]` and `field_registries["X"]["state_registry"]`).
+The script bodies (load → filter → normalize → log1p → HVG/gene-list select →
+write) are byte-identical across variants; only the config block at the top
+differs.
+
 | File | Function |
 | --- | --- |
 | `subsample_pool41_60_female_61_80.py` | Carves the Aim-2 cohort out of the full oneK1K: pool 41–60, female, age 61–80. Writes `oneK1K_pool41_60_female_61_80.h5ad`. Locking sex/age/pool keeps batch effects out of the Aim-2 analysis. |
 | `rename_donor_id.py` | Normalizes `donor_id` strings (`XXX_YYY` → `OneK1K_YYY`) so they match the genotype dosage table. Run once on the Aim-2 subset's processed AnnData. |
 | `print_genes.py` | Dumps every (Ensembl ID, gene symbol) pair from the preprocessed AnnData — used to assemble the eQTL gene lists. |
-| `preprocess.py` | Generic preprocessing driver: optional cell-type subset, HVG selection or fixed gene-list selection, and writes an `adata_preprocessed*.h5ad`. The same script feeds Aim 1 (full data, HVG) and Aim 2 (NK subset, eQTL gene panel) just by changing its config block at the top. |
+| `preprocess_aim1_full_hvg.py` | Aim 1: full oneK1K (1,248,980 cells), all cell types, **3000 HVGs** (Seurat, batch-aware on `donor_id`). Output → `scvi_output/adata_preprocessed.h5ad`. Same recipe was rerun targeting `scvi_output_dornor_as_batch/` for the donor-as-batch scVI run. |
+| `preprocess_aim2_subsample_hvg.py` | Aim 2 exploratory: 79,095-cell subsample, no NK filter, **3000 HVGs**. Output → `subsample_aim_2/scvi_output/adata_preprocessed.h5ad`. The bridge run between Aim 1 and the final NK-only Aim-2 runs. |
+| `preprocess_aim2_nk_hvg.py` | Aim 2 NK "subset" model: NK cells only (9,953), **1000 HVGs**, standard selection. Output → `subsample_aim_2/subset/adata_preprocessed_natural_killer_cell.h5ad`. |
+| `preprocess_aim2_nk_eqtl.py` | Aim 2 NK eQTL model: NK cells only, restricted to the **116-gene NK eQTL panel** from `nk_eqtl_genes.txt`. Output → `subsample_aim_2/eQTL/adata_preprocessed_natural_killer_cell_nk_eqtl_genes.h5ad`. This block is the verbatim final state of the in-place `preprocess.py`. |
+
+A fifth NK preprocessing variant — the **HVG ∪ eQTL union** — has its own
+preserved file at [04_aim2_eqtl_gene_selection/merged_hvg_eqtl/preprocess_merged.py](04_aim2_eqtl_gene_selection/merged_hvg_eqtl/preprocess_merged.py).
 
 ---
 
 ## 02_scvi_training
 
-The scVI VAE training and post-training UMAP/Leiden plots, shared across
-both aims.
+The scVI VAE training and post-training UMAP/Leiden plots. Same in-place-edit
+problem as `preprocess.py`: a single `scvi_analysis.py` was reconfigured per
+run. The five `scvi_analysis_*.py` files are reconstructions — bodies
+byte-identical to the surviving template, config blocks recovered from the
+scVI checkpoints (scvi-tools 1.4.2 stored `setup_args` + `init_params_` in
+each `model.pt`, so the categorical covariates and architecture are exact).
 
 | File | Function |
 | --- | --- |
-| `scvi_analysis.py` | Trains scVI on a preprocessed AnnData, computes neighbors / UMAP / Leiden on `X_scVI`, writes the loss curves and `adata_processed.h5ad`. Same script is used for the "donor as batch" and "no donor batch" runs (controlled via its config block). |
 | `plot_umap_covariates.py` | Reusable UMAP plotter — colors any covariate from `adata.obs` (cell type, donor, pool, sex, dev stage, Leiden, etc.) with legends rendered in a separate axes panel. |
+| `scvi_analysis_aim1_no_donor_batch.py` | Aim 1, no donor batch. `cat_covs=[pool_number, sex, development_stage]`, `n_hidden=128 / n_latent=30 / n_layers=2`, 50 epochs. Reads `scvi_output/adata_preprocessed.h5ad` (3000-HVG). |
+| `scvi_analysis_aim1_donor_as_batch.py` | Aim 1, donor as batch. Adds `donor_id` to the categorical covariates: `cat_covs=[donor_id, pool_number, sex, development_stage]`. Same architecture (128/30/2). Reads `scvi_output_dornor_as_batch/adata_preprocessed.h5ad`. The pair-comparison driving every Aim-1 figure in the talk. |
+| `scvi_analysis_aim2_subsample.py` | Aim 2 exploratory. 79k-cell subsample, no covariates, larger 128/30/2 architecture (carryover from Aim 1). Output → `subsample_aim_2/scvi_output/`. |
+| `scvi_analysis_aim2_nk_hvg.py` | Aim 2 NK "subset" model. No covariates, smaller 64/2/1 architecture (chosen for the smaller cohort). Reads the 1000-HVG preprocessed AnnData. Output → `subsample_aim_2/subset/scvi_output/`. The HVG arm of Aim-2's headline comparison. |
+| `scvi_analysis_aim2_nk_eqtl.py` | Aim 2 NK "eQTL" model. Same 64/2/1 architecture as the HVG arm; reads the 116-gene preprocessed AnnData. Output → `subsample_aim_2/eQTL/scvi_output/`. The eQTL-panel arm — produces the two-cluster scVI-2 split that LY6E drives. |
+
+A sixth NK scVI run — the **merged-set** ablation — has its own preserved
+file at [04_aim2_eqtl_gene_selection/merged_hvg_eqtl/scvi_analysis_merged.py](04_aim2_eqtl_gene_selection/merged_hvg_eqtl/scvi_analysis_merged.py).
+
+### Run-config summary
+
+| variant | input cells | input genes | cat_covs | n_hidden / n_latent / n_layers | output dir |
+| --- | ---: | ---: | --- | --- | --- |
+| `aim1_no_donor_batch`   | 1,248,980 | 3000 HVG  | `[pool, sex, dev_stage]`            | 128 / 30 / 2 | `scvi_output/` |
+| `aim1_donor_as_batch`   | 1,248,980 | 3000 HVG  | `[donor_id, pool, sex, dev_stage]`  | 128 / 30 / 2 | `scvi_output_dornor_as_batch/` |
+| `aim2_subsample`        |    79,095 | 3000 HVG  | `None`                              | 128 / 30 / 2 | `subsample_aim_2/scvi_output/` |
+| `aim2_nk_hvg`           |     9,953 | 1000 HVG  | `None`                              |  64 / 2 / 1  | `subsample_aim_2/subset/scvi_output/` |
+| `aim2_nk_eqtl`          |     9,953 |  116 list | `None`                              |  64 / 2 / 1  | `subsample_aim_2/eQTL/scvi_output/` |
+| `aim2_nk_merged` (under 04/) |  9,953 | 1000 union | `None`                          |  64 / 2 / 1  | `subsample_aim_2/merged_gene_set/scvi_output/` |
+
+All runs: `scvi-tools 1.4.2`, `layer="counts"`, `batch_key=None`, 50 epochs,
+`dropout=0.1`. The "donor as batch" treatment is implemented as adding
+`donor_id` to `categorical_covariate_keys`, not via `batch_key=`. Filters
+inherited from the `preprocess` body: `min_counts=3`, `min_cells=10`, library
+normalized to 1e4 then `log1p`, raw counts kept in the `counts` layer.
 
 ---
 
